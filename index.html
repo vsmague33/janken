@@ -53,7 +53,7 @@ select{height:40px;border:1px solid var(--line);border-radius:8px;background:var
 .tray{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-weight:400;color:var(--mute);font-size:13px}
 .mini{display:inline-flex;align-items:center;gap:1px;border-radius:14px;padding:2px 5px;border:1px solid var(--line)}
 .mini svg{width:18px;height:18px}
-.mini.w{background:#fff;color:#111}.mini.b{background:#111;color:#f4f4f4;border-color:#111}
+.mini.w{background:#fff;color:#111}.mini.b{background:#111;color:#f4f4f4;border:1.5px solid #d6d1c9}
 .board{position:relative;border-radius:18px;padding:clamp(8px,2vw,18px);background:linear-gradient(170deg,var(--wood1),var(--wood2));box-shadow:inset 0 2px 0 rgba(255,255,255,.18),inset 0 -3px 0 rgba(0,0,0,.25),0 6px 18px rgba(60,30,10,.18);display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:clamp(4px,1.2vw,12px);overflow:hidden}
 .board::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(178deg,rgba(255,255,255,.05) 0 3px,transparent 3px 11px,rgba(0,0,0,.05) 11px 13px,transparent 13px 23px);pointer-events:none}
 .ring{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
