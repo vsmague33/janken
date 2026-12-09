@@ -1,0 +1,16 @@
+{
+  "name": "Janken",
+  "short_name": "Janken",
+  "description": "Jeu de plateau pierre-feuille-ciseaux à faces cachées, contre l'ordinateur ou à deux.",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#7d4e26",
+  "theme_color": "#7d4e26",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}

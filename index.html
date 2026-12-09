@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Janken</title>
+<meta name="claude:search" content="Jeu de plateau Janken : des pions pierre, feuille, ciseaux à deux faces sur un plateau en bois de 2 x 6 cases. On attaque, on retourne les pions et on déduit les faces cachées, contre l'ordinateur (5 niveaux) ou à deux joueurs sur le même écran (variantes classique et simplifiée), sur ordinateur ou sur téléphone en paysage. Le plateau occupe tout l'écran, les réglages sont rangés derrière une roue dentée. Variante de chifoumi stratégique avec coup conseillé et mode déduction (probabilités des faces cachées).">
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="theme-color" content="#7d4e26">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Janken">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE jeu de plateau familial, calme et net
+   IDEA le plateau de bois de la règle, avec ses 12 creux et ses jankens noirs et blancs
+   PICTURE le plateau 2x6 en grand, pions retournés en direct, probabilités sous chaque pion en mode déduction
+   COLOUR fond blanc, encre brun-noir, bois chaud, vermillon pour l'action, trois teintes pour Pierre/Feuille/Ciseaux
+   TYPE Zen Maru Gothic (titres) + Inter (texte)
+   LAYOUT un seul écran : barre fine, joueurs, plateau à la hauteur de l'écran, message ; tout le reste dans un tiroir ouvert par la roue dentée */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#14110e);--ink:light-dark(#1d1713,#f2ece4);--mute:light-dark(#6c625a,#b3a89c);
+--line:light-dark(#e6dfd6,#3a322b);--panel:light-dark(#f7f3ee,#1e1915);
+--wood1:light-dark(#a8713f,#7a4f2b);--wood2:light-dark(#7d4e26,#57361b);--hole:light-dark(#5e3a1c,#3c2412);
+--acc:#d2401e;--acc2:light-dark(#b2341a,#ff7a57);--ok:light-dark(#1d7f45,#5bd08b);
+--fO:light-dark(#4f6475,#9fb6c8);--fF:light-dark(#2f8a43,#6fd184);--fX:light-dark(#d07a12,#f2a94b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{background:var(--bg);color:var(--ink)}
+body{margin:0;font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+header{padding-block:22px 8px;display:flex;flex-wrap:wrap;gap:12px 28px;align-items:flex-end;justify-content:space-between;max-width:1240px;margin:0 auto}
+h1{font:900 46px/1 "Zen Maru Gothic",sans-serif;letter-spacing:-.02em;margin:0}
+h1 small{display:block;font:500 15px/1.3 Inter,sans-serif;color:var(--mute);letter-spacing:0;margin-top:6px}
+.ctrls{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+.ctrls label{display:flex;flex-direction:column;font-size:13px;color:var(--mute);gap:3px}
+select,button{font:inherit;font-size:15px;color:var(--ink)}
+select{height:40px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:0 8px}
+.btn{height:40px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-weight:500}
+.btn:hover{border-color:var(--mute)}
+.btn.main{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn:disabled{opacity:.45;cursor:default}
+.wrap{max-width:1240px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:28px;padding-block:12px 40px}
+@media(max-width:960px){.wrap{grid-template-columns:minmax(0,1fr)}}
+.who{display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:600;font-size:15px;min-height:44px;flex-wrap:wrap}
+.who .turnmark{width:10px;height:10px;border-radius:50%;background:var(--acc);display:inline-block;margin-right:8px;visibility:hidden}
+.who.active .turnmark{visibility:visible}
+.tray{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-weight:400;color:var(--mute);font-size:13px}
+.mini{display:inline-flex;align-items:center;gap:1px;border-radius:14px;padding:2px 5px;border:1px solid var(--line)}
+.mini svg{width:18px;height:18px}
+.mini.w{background:#fff;color:#111}.mini.b{background:#111;color:#f4f4f4;border-color:#111}
+.board{position:relative;border-radius:18px;padding:clamp(8px,2vw,18px);background:linear-gradient(170deg,var(--wood1),var(--wood2));box-shadow:inset 0 2px 0 rgba(255,255,255,.18),inset 0 -3px 0 rgba(0,0,0,.25),0 6px 18px rgba(60,30,10,.18);display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:clamp(4px,1.2vw,12px);overflow:hidden}
+.board::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(178deg,rgba(255,255,255,.05) 0 3px,transparent 3px 11px,rgba(0,0,0,.05) 11px 13px,transparent 13px 23px);pointer-events:none}
+.ring{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.cell{position:relative;appearance:none;border:0;background:none;padding:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;padding-block:4px;color:inherit}
+.hole{width:88%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 50% 38%,var(--hole) 0 55%,color-mix(in srgb,var(--hole) 70%,#000) 100%);box-shadow:inset 0 4px 8px rgba(0,0,0,.5);position:relative;display:grid;place-items:center}
+.cell .lbl{font-size:13px;color:rgba(255,255,255,.62);line-height:1}
+.pc{position:absolute;inset:4%;border-radius:50%;display:grid;place-items:center;transition:box-shadow .15s,transform .15s}
+.pc svg{width:72%;height:72%}
+.pc.w{background:radial-gradient(circle at 38% 30%,#fff 0 45%,#e2ddd6 100%);color:#151515;box-shadow:0 3px 0 #b9b2a8,0 5px 8px rgba(0,0,0,.35)}
+.pc.b{background:radial-gradient(circle at 38% 30%,#3c3c3c 0 20%,#0d0d0d 75%);color:#f4f4f4;box-shadow:0 3px 0 #000,0 5px 8px rgba(0,0,0,.45)}
+.cell.sel .pc{outline:4px solid var(--acc);outline-offset:3px;transform:translateY(-3px)}
+.cell.tgt .hole::after{content:"";position:absolute;inset:-6%;border-radius:50%;border:3px dashed #ffd3a8;animation:spin 8s linear infinite}
+.cell.mine:not(.sel):hover .pc{transform:translateY(-2px)}
+.cell.adv .pc{outline:4px solid #ffd84a;outline-offset:3px}
+.badge{position:absolute;top:-6px;right:-8px;z-index:2;background:var(--acc);color:#fff;font:600 13px/1 Inter;padding:4px 6px;border-radius:10px;white-space:nowrap}
+.badge.good{background:var(--ok)}
+.pb{width:96%;height:19px;display:flex;flex-direction:column;align-items:center;gap:2px}
+.pb .bar{display:flex;width:100%;height:17px;border-radius:4px;overflow:hidden;background:rgba(0,0,0,.25)}
+.pb .bar i,.hb i{display:flex;align-items:center;justify-content:center;height:100%;color:#fff;font:700 12px/1 Inter,sans-serif;overflow:hidden}
+.pb span{font-size:13px;line-height:1;color:#fff;white-space:nowrap}
+.fO{background:var(--fO)}.fF{background:var(--fF)}.fX{background:var(--fX)}
+.flipA{animation:fa .2s ease-in forwards}.flipB{animation:fb .25s ease-out}
+.out{animation:out .45s ease-in forwards}
+.pop{animation:pop .35s ease-out}
+@keyframes fa{to{transform:scaleX(0)}}@keyframes fb{from{transform:scaleX(0)}}
+@keyframes out{to{transform:scale(.2);opacity:0}}@keyframes pop{from{transform:scale(.7)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.flipA,.flipB,.out,.pop,.cell.tgt .hole::after{animation:none}}
+.status{margin-top:14px;font-size:17px;font-weight:500;min-height:52px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between}
+.status .msg{flex:1 1 260px}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.side{display:flex;flex-direction:column;gap:18px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+.panel h2{font:700 20px/1.2 "Zen Maru Gothic",sans-serif;margin:0 0 10px}
+.panel h3{font-size:15px;margin:14px 0 6px}
+.muted{color:var(--mute);font-size:14px}
+.tbl{width:100%;border-collapse:collapse;font-size:14px}
+.tbl td,.tbl th{padding:5px 4px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+.tbl th{font-weight:500;color:var(--mute);font-size:13px}
+.tbl .n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.hb{display:flex;height:17px;width:100%;min-width:70px;border-radius:4px;overflow:hidden;background:var(--line)}
+.hb i{height:100%}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:8px}
+.log{list-style:none;margin:0;padding:0;max-height:300px;overflow:auto;font-size:14px}
+.log li{padding:5px 0;border-bottom:1px solid var(--line)}
+.log li b{font-weight:600}
+.hyp{margin-top:22px;padding-top:18px;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:20px 28px;font-size:15px}
+.hyp h2{font:700 22px/1.2 "Zen Maru Gothic",sans-serif;margin:0 0 8px}
+.hyp ul{margin:0;padding-left:20px}.hyp li{margin-bottom:6px}
+.hyp p{margin:0 0 8px}
+.modal{position:fixed;inset:0;background:rgba(20,12,6,.55);display:grid;place-items:center;z-index:20;padding:16px}
+[hidden]{display:none!important}
+.mbox{background:var(--bg);color:var(--ink);border-radius:16px;max-width:440px;width:100%;padding:22px;box-shadow:0 10px 40px rgba(0,0,0,.35)}
+.mbox h2{font:700 24px/1.2 "Zen Maru Gothic",sans-serif;margin:0 0 6px}
+.mbox p{margin:0 0 14px}
+.mbox input{font:inherit;font-size:16px;width:100%;height:44px;border:1px solid var(--mute);border-radius:8px;padding:0 10px;background:var(--bg);color:var(--ink);margin-top:4px}
+.mbtns{display:flex;gap:10px;flex-wrap:wrap}
+.rps{flex:1 1 0;height:auto;padding:12px 6px;display:flex;flex-direction:column;align-items:center;gap:4px}
+.rps svg{width:44px;height:44px}
+.duel{display:flex;justify-content:center;gap:28px;align-items:center;font-weight:600;margin:6px 0 14px}
+.duel div{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:14px}
+.duel svg{width:54px;height:54px}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+html,body{min-height:100%}
+.cell,.btn,select{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.board{-webkit-user-select:none;user-select:none}
+.app{min-height:100dvh;display:flex;flex-direction:column;max-width:1400px;margin:0 auto;padding-top:max(6px,env(safe-area-inset-top,0px));padding-bottom:max(8px,env(safe-area-inset-bottom,0px))}
+.app.band{padding-left:max(2vw,12px,env(safe-area-inset-left,0px));padding-right:max(2vw,12px,env(safe-area-inset-right,0px))}
+.topbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:nowrap;gap:10px;min-height:46px;width:100%;max-width:none;margin:0;padding:0}
+.topbar h1{font-size:26px}
+.bar-r{display:flex;gap:8px;align-items:center}
+.icon{width:42px;padding:0;display:inline-grid;place-items:center}
+.icon svg{width:24px;height:24px}
+.game{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:16px;align-items:center}
+.game .who{min-height:32px;font-size:14px;flex-wrap:nowrap}
+#whoBot{justify-content:space-between;flex-direction:row-reverse}
+.who>span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.who .tray{flex-wrap:nowrap;overflow:hidden}
+.game .board{grid-column:1/-1;justify-self:center;width:100%}
+.game .legend,.game .status{grid-column:1/-1}
+.game .legend{justify-content:center;margin-top:4px}
+.game .status{margin-top:6px;min-height:44px;font-size:16px}
+.btn.big{height:48px;padding:0 22px;font-size:17px;font-weight:600}
+.scrim{position:fixed;inset:0;background:rgba(20,12,6,.45);z-index:14;opacity:0;visibility:hidden;transition:opacity .2s,visibility .2s}
+.drawer{position:fixed;top:0;right:0;bottom:0;z-index:15;width:min(440px,100vw);overflow-y:auto;overscroll-behavior:contain;background:var(--bg);border-left:1px solid var(--line);box-shadow:-10px 0 30px rgba(0,0,0,.25);padding:max(12px,env(safe-area-inset-top,0px)) max(18px,env(safe-area-inset-right,0px)) max(24px,env(safe-area-inset-bottom,0px)) 18px;display:flex;flex-direction:column;gap:16px;transform:translateX(102%);visibility:hidden;transition:transform .25s ease,visibility .25s}
+body.menu .drawer{transform:none;visibility:visible}
+body.menu .scrim{opacity:1;visibility:visible}
+.dhead{display:flex;justify-content:space-between;align-items:center}
+.dhead h2{font:700 24px/1.2 "Zen Maru Gothic",sans-serif;margin:0}
+.sets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.sets label{display:flex;flex-direction:column;font-size:13px;color:var(--mute);gap:3px}
+.sets select{width:100%}
+.dbtns{display:flex;gap:10px;flex-wrap:wrap}.dbtns .btn{flex:1 1 auto}
+.drawer .hyp{margin-top:4px;grid-template-columns:minmax(0,1fr)}
+.rot{position:fixed;inset:0;z-index:40;display:none;place-items:center;text-align:center;padding:24px;background:linear-gradient(170deg,var(--wood1),var(--wood2));color:#fff}
+.rot svg{width:120px;height:120px;animation:turn 2.4s ease-in-out infinite}
+.rot h2{font:900 30px/1.1 "Zen Maru Gothic",sans-serif;margin:18px 0 8px}
+.rot p{margin:0 0 20px;color:rgba(255,255,255,.85)}
+.rot .btn{background:transparent;color:#fff;border-color:rgba(255,255,255,.6)}
+@keyframes turn{0%,20%{transform:rotate(0)}55%,100%{transform:rotate(-90deg)}}
+@media(orientation:portrait) and (max-width:600px){html:not(.portrait) .rot{display:grid}}
+@media(prefers-reduced-motion:reduce){.rot svg{animation:none}.drawer,.scrim{transition:none}}
+.mbox{max-height:calc(100dvh - 24px);overflow:auto}
+.ttl{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:8px;border-radius:8px;min-height:40px}
+.ttl:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+.ttl .q{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;border:2px solid var(--mute);color:var(--mute);font:700 13px/1 Inter,sans-serif}
+.mbox.rules{max-width:620px}
+.rules h3{font:700 16px/1.3 Inter,sans-serif;margin:12px 0 4px}
+.rules ul{margin:0;padding-left:18px;font-size:15px;line-height:1.45}.rules li{margin-bottom:3px}
+.stat{display:flex;align-items:baseline;gap:10px}.stat b{font:900 34px/1 "Zen Maru Gothic",sans-serif}
+@media(max-height:560px){
+  .topbar{min-height:40px}.topbar h1{font-size:22px}
+  .btn{height:38px;padding:0 12px}.icon{width:40px;padding:0}.btn.big{height:44px}
+  .game .board{padding:8px;gap:6px;border-radius:14px}
+  .cell{gap:2px;padding-block:2px}
+  .mini svg{width:14px;height:14px}
+  .game .status{font-size:15px;min-height:40px;margin-top:4px}
+  .btn.rps{height:auto;padding:8px 6px}.rps svg{width:36px;height:36px}
+  .mbox{padding:16px}.mbox h2{font-size:21px}.mbox p{margin-bottom:10px}
+}
+</style>
+<div class="rot" id="rot" role="dialog" aria-label="Tournez votre téléphone"><div>
+  <svg viewBox="0 0 120 120" aria-hidden="true"><rect x="38" y="14" width="44" height="92" rx="9" fill="none" stroke="#fff" stroke-width="6"/><circle cx="60" cy="94" r="4" fill="#fff"/></svg>
+  <h2>Tournez votre téléphone</h2>
+  <p>Janken se joue en paysage, le plateau dans la longueur de l'écran.</p>
+  <button class="btn" id="portraitBtn">Rester en portrait</button>
+</div></div>
+<div class="app band">
+  <header class="topbar">
+    <h1><button class="ttl" id="rulesBtn" aria-label="Règle du jeu">Janken<span class="q" aria-hidden="true">?</span></button></h1>
+    <div class="bar-r">
+      <button class="btn" id="hintBtn">Indice</button>
+      <button class="btn icon" id="menuBtn" aria-label="Réglages" aria-expanded="false" aria-controls="drawer"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M10.3 2h3.4l.5 2.6c.6.2 1.2.5 1.7.9l2.5-.9 1.7 2.9-2 1.7c.1.6.1 1.2 0 1.8l2 1.7-1.7 2.9-2.5-.9c-.5.4-1.1.7-1.7.9l-.5 2.6h-3.4l-.5-2.6c-.6-.2-1.2-.5-1.7-.9l-2.5.9-1.7-2.9 2-1.7a6 6 0 0 1 0-1.8l-2-1.7 1.7-2.9 2.5.9c.5-.4 1.1-.7 1.7-.9zM12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8z" transform="translate(0 1.4)"/></svg></button>
+    </div>
+  </header>
+  <main class="game" id="game">
+    <div class="who" id="whoTop"></div>
+    <div class="who" id="whoBot"></div>
+    <div class="board" id="board"></div>
+    <div class="legend" id="boardLegend" hidden><span>Sous chaque pion, la barre donne les chances de sa face cachée :</span><span><i class="sw fO"></i>Pierre O</span><span><i class="sw fF"></i>Feuille □</span><span><i class="sw fX"></i>Ciseaux X</span></div>
+    <div class="status" id="statusRow"><div class="msg" id="msg"></div><div class="acts" id="acts"></div></div>
+  </main>
+</div>
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" aria-label="Réglages">
+  <div class="dhead"><h2>Réglages</h2><button class="btn icon" id="closeBtn" aria-label="Fermer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></div>
+  <div class="sets">
+    <label for="opp">Adversaire<select id="opp"><option value="ai">L'ordinateur</option><option value="pvp">2 joueurs (même écran)</option></select></label>
+    <label for="variant">Variante<select id="variant">
+      <option value="2">Classique</option>
+      <option value="3">Simplifiée (sans déplacement)</option></select></label>
+    <label for="level" id="levelL">Niveau<select id="level">
+      <option value="0">Débutant</option><option value="1">Facile</option><option value="2">Moyen</option><option value="3">Difficile</option><option value="4">Expert</option></select></label>
+    <label for="match">Match<select id="match"><option value="0">Manche simple</option><option value="3" selected>En 3 manches</option><option value="5">En 5 manches</option><option value="7">En 7 manches</option></select></label>
+    <label for="color" id="colorL">Vous jouez<select id="color"><option value="0">Blancs</option><option value="1">Noirs</option></select></label>
+    <label for="deduc">Déduction<select id="deduc"><option value="0">Non</option><option value="1">Oui : chances des faces cachées</option></select></label>
+    <label for="outs">Jankens sortis<select id="outs"><option value="1">Les voir</option><option value="0">Les cacher</option></select></label>
+  </div>
+  <div class="dbtns"><button class="btn" id="playerBtn">Joueur</button><button class="btn main" id="newBtn">Nouvelle partie</button></div>
+  <section class="panel" id="profPanel"></section>
+  <div hidden><section id="hintPanel"></section><ol id="log"></ol></div>
+</aside>
+
+<div class="modal" id="modal" hidden><div class="mbox" id="mbox"></div></div>
+<script>{
+// ===== Moteur Janken (sans DOM) =====
+const O=0,F=1,X=2;
+const FACE=['Pierre','Feuille','Ciseaux'];
+const FSYM=['O','□','X'];
+const TYPES=[[F,F],[O,O],[X,X],[X,F],[O,X],[O,F]];
+const beats=(a,b)=>(a-b+3)%3===1;
+const RING=[0,1,2,3,4,5,11,10,9,8,7,6];
+const RPOS=[];RING.forEach((c,i)=>RPOS[c]=i);
+const COLN=['Blanc','Noir'];
+const colOf=id=>id<6?0:1;
+const cellName=c=>'ABCDEF'[c%6]+(c<6?'1':'2');
+const typeName=t=>FSYM[TYPES[t][0]]+FSYM[TYPES[t][1]];
+function typeIdx(a,b){for(let t=0;t<6;t++){const T=TYPES[t];if((T[0]===a&&T[1]===b)||(T[0]===b&&T[1]===a))return t}return -1}
+function otherFace(t,top){const T=TYPES[t];return T[0]===top?T[1]:T[0]}
+const PERMS=[];(function g(a,k){if(k===6){PERMS.push(a.slice());return}for(let i=k;i<6;i++){[a[k],a[i]]=[a[i],a[k]];g(a,k+1);[a[k],a[i]]=[a[i],a[k]]}})([0,1,2,3,4,5],0);
+function lik(top,t){const T=TYPES[t];if(T[0]===top&&T[1]===top)return 1;return(T[0]===top||T[1]===top)?.5:0}
+
+// Loi a posteriori des types d'une couleur : tops[6], kt[6] (type connu ou -1)
+const PCACHE=new Map();
+function posterior(tops,kt){
+  const key=tops.join('')+kt.join(',');
+  let m=PCACHE.get(key);if(m)return m;
+  m=[];for(let i=0;i<6;i++)m.push([0,0,0,0,0,0]);
+  let Z=0;
+  for(const p of PERMS){let w=1;
+    for(let i=0;i<6&&w;i++){const t=p[i];if(kt[i]>=0){if(kt[i]!==t)w=0}else w*=lik(tops[i],t)}
+    if(!w)continue;Z+=w;for(let i=0;i<6;i++)m[i][p[i]]+=w}
+  if(Z>0)for(let i=0;i<6;i++)for(let t=0;t<6;t++)m[i][t]/=Z;
+  if(PCACHE.size>200000)PCACHE.clear();
+  PCACHE.set(key,m);return m;
+}
+
+// État de simulation : vue publique (faces visibles + types connus)
+// st={v,cells[12],top[12],alive[12],kt[12],cell[12],turn}
+function cloneSt(s){return{v:s.v,cells:s.cells.slice(),top:s.top.slice(),alive:s.alive.slice(),kt:s.kt.slice(),cell:s.cell.slice(),turn:s.turn}}
+function posts(st){
+  return[0,1].map(c=>posterior(st.top.slice(c*6,c*6+6),st.kt.slice(c*6,c*6+6)));
+}
+function hiddenDist(st,P,id){
+  const m=P[colOf(id)][id%6],d=[0,0,0],top=st.top[id];
+  for(let t=0;t<6;t++)if(m[t])d[otherFace(t,top)]+=m[t];
+  return d;
+}
+function typeDist(P,id){return P[colOf(id)][id%6]}
+function odds(st,P,a,d){
+  const ha=hiddenDist(st,P,a),hd=hiddenDist(st,P,d);let w=0,t=0,l=0;
+  for(let x=0;x<3;x++)for(let y=0;y<3;y++){const p=ha[x]*hd[y];if(!p)continue;if(x===y)t+=p;else if(beats(x,y))w+=p;else l+=p}
+  return{w,t,l,ha,hd};
+}
+function targetsOf(st,c){
+  const id=st.cells[c];if(id<0)return[];const me=colOf(id),res=[];
+  if(st.v===3){for(let k=0;k<12;k++){const j=st.cells[k];if(j>=0&&colOf(j)!==me)res.push(k)}return res}
+  const o=c<6?c+6:c-6;const jo=st.cells[o];if(jo>=0&&colOf(jo)!==me)res.push(o);
+  for(const dir of[1,-1]){let k=RPOS[c];for(let s=1;s<12;s++){k=(k+dir+12)%12;const cc=RING[k];const j=st.cells[cc];if(j>=0){if(colOf(j)!==me&&!res.includes(cc))res.push(cc);break}}}
+  return res;
+}
+function genAttacks(st,col){
+  const r=[];for(let c=0;c<12;c++){const id=st.cells[c];if(id>=0&&colOf(id)===col)for(const t of targetsOf(st,c))r.push({t:'a',a:c,d:t})}return r;
+}
+function genSwaps(st){
+  if(st.v!==1)return[];const occ=[];for(let c=0;c<12;c++)if(st.cells[c]>=0)occ.push(c);
+  const r=[];for(let i=0;i<occ.length;i++)for(let j=i+1;j<occ.length;j++){
+    const a=st.cells[occ[i]],b=st.cells[occ[j]];
+    if(colOf(a)===colOf(b)&&st.top[a]===st.top[b]&&st.kt[a]===st.kt[b])continue;
+    r.push({t:'s',a:occ[i],d:occ[j]})}
+  return r;
+}
+function genMoves(st){return genAttacks(st,st.turn).concat(genSwaps(st))}
+function countAlive(st){const n=[0,0];for(let i=0;i<12;i++)if(st.alive[i])n[colOf(i)]++;return n}
+function doSwapSt(st,a,d){const s=cloneSt(st);const i=s.cells[a],j=s.cells[d];s.cells[a]=j;s.cells[d]=i;s.cell[i]=d;s.cell[j]=a;s.turn^=1;return s}
+function revealSt(st,ca,cd,x,y){const s=cloneSt(st);const a=s.cells[ca],d=s.cells[cd];
+  s.kt[a]=typeIdx(s.top[a],x);s.kt[d]=typeIdx(s.top[d],y);s.top[a]=x;s.top[d]=y;return s}
+// le pion en cellule cw gagne contre celui en cl
+function captureSt(s0,cw,cl){const s=cloneSt(s0);const w=s.cells[cw],l=s.cells[cl];
+  s.alive[l]=false;s.cells[cl]=-1;s.cell[l]=-1;
+  if(s.v!==3){s.cells[cw]=-1;s.cells[cl]=w;s.cell[w]=cl}
+  s.turn^=1;return s}
+function permuteSt(s0,ca,cd){const s=doSwapSt(s0,ca,cd);return s}
+
+// ===== IA =====
+const LEVELS=[
+  {name:'Débutant',mem:0,depth:0},
+  {name:'Facile',mem:3,depth:0},
+  {name:'Moyen',mem:10,depth:1},
+  {name:'Difficile',mem:1e9,depth:2},
+  {name:'Expert',mem:1e9,depth:3,beam:6},
+];
+function evalLeaf(st,P){
+  const n=countAlive(st);
+  if(n[P]===0)return-1000;if(n[1-P]===0)return 1000;
+  let v=10*(n[P]-n[1-P]);
+  const at=genAttacks(st,st.turn);
+  if(at.length){const ps=posts(st);let best=-1e9;
+    for(const m of at){const o=odds(st,ps,m.a,m.d);const e=10*(o.w-o.l);if(e>best)best=e}
+    if(st.v===1&&best<0)best=0;
+    v+=0.6*best*(st.turn===P?1:-1)}
+  return v;
+}
+let NODES=0;
+function V(st,depth,P,beam){
+  NODES++;
+  const n=countAlive(st);
+  if(n[P]===0)return-1000-depth;if(n[1-P]===0)return 1000+depth;
+  if(depth<=0)return evalLeaf(st,P);
+  let moves=genMoves(st);
+  if(!moves.length){const s=cloneSt(st);s.turn^=1;return evalLeaf(s,P)}
+  const mx=st.turn===P;
+  if(beam&&depth>=2&&moves.length>beam){
+    const sc=moves.map(m=>({m,q:Q(st,m,1,P,0)}));
+    sc.sort((a,b)=>mx?b.q-a.q:a.q-b.q);moves=sc.slice(0,beam).map(o=>o.m);
+  }
+  let best=mx?-1e9:1e9;
+  for(const m of moves){const q=Q(st,m,depth,P,beam);if(mx?q>best:q<best)best=q}
+  return best;
+}
+function Q(st,m,depth,P,beam){
+  if(m.t==='s')return V(doSwapSt(st,m.a,m.d),depth-1,P,beam);
+  const ps=posts(st),a=st.cells[m.a],d=st.cells[m.d];
+  const ha=hiddenDist(st,ps,a),hd=hiddenDist(st,ps,d);let sum=0;
+  for(let x=0;x<3;x++){if(!ha[x])continue;for(let y=0;y<3;y++){if(!hd[y])continue;
+    const p=ha[x]*hd[y],b=revealSt(st,m.a,m.d,x,y);let val;
+    if(beats(x,y))val=V(captureSt(b,m.a,m.d),depth-1,P,beam);
+    else if(beats(y,x))val=V(captureSt(b,m.d,m.a),depth-1,P,beam);
+    else{const ch=0.5*V(captureSt(b,m.a,m.d),depth-1,P,beam)+0.5*V(captureSt(b,m.d,m.a),depth-1,P,beam);
+      if(st.v===1){const pm=V(permuteSt(b,m.a,m.d),depth-1,P,beam);val=st.turn===P?Math.max(ch,pm):Math.min(ch,pm)}else val=ch}
+    sum+=p*val}}
+  return sum;
+}
+// choix d'un coup pour la couleur st.turn, au niveau lv (0..4)
+function chooseMove(st,lv,rnd=Math.random){
+  const P=st.turn,L=LEVELS[lv];
+  const atk=genAttacks(st,P),sw=genSwaps(st);
+  if(!atk.length&&!sw.length)return null;
+  if(lv===0){
+    if(sw.length&&(rnd()<.12||!atk.length))return sw[Math.floor(rnd()*sw.length)];
+    return atk[Math.floor(rnd()*atk.length)];
+  }
+  if(lv===1){
+    if(!atk.length)return sw[Math.floor(rnd()*sw.length)];
+    if(rnd()<.2)return atk[Math.floor(rnd()*atk.length)];
+    let best=null,bv=-1e9;
+    for(const m of atk){const v=Q(st,m,1,P,0)+rnd()*.5;if(v>bv){bv=v;best=m}}
+    return best;
+  }
+  NODES=0;
+  let moves=atk.concat(sw);
+  if(L.beam&&moves.length>L.beam*2){
+    const sc=moves.map(m=>({m,q:Q(st,m,1,P,0)}));sc.sort((a,b)=>b.q-a.q);moves=sc.slice(0,L.beam*2).map(o=>o.m);
+  }
+  let best=null,bv=-1e9;
+  for(const m of moves){const q=Q(st,m,L.depth,P,L.beam||0)+rnd()*.01+(m.t==='a'?.05:0);if(q>bv){bv=q;best=m}}
+  return best;
+}
+// choix en cas d'égalité (variante 1) : 'permuter' ou 'chifoumi', st = état après retournement
+function chooseTie(st,lv,ca,cd){
+  if(lv<=1)return Math.random()<.5?'permuter':'chifoumi';
+  const P=st.turn,d=Math.min(LEVELS[lv].depth,2)-1;
+  const ch=0.5*V(captureSt(st,ca,cd),d,P,0)+0.5*V(captureSt(st,cd,ca),d,P,0);
+  const pm=V(permuteSt(st,ca,cd),d,P,0);
+  return pm>ch?'permuter':'chifoumi';
+}
+if(typeof module!=='undefined')module.exports={O,F,X,TYPES,beats,posterior,posts,hiddenDist,odds,targetsOf,genAttacks,genSwaps,genMoves,countAlive,doSwapSt,revealSt,captureSt,permuteSt,chooseMove,chooseTie,LEVELS,typeIdx,otherFace,cellName,typeName,V,Q,get NODES(){return NODES}};
+// ===== Chifoumi : prédiction du joueur (biais connus + historique du pseudo) =====
+// Faces : 0 Pierre, 1 Feuille, 2 Ciseaux ; ordre de rotation Pierre→Feuille→Ciseaux = +1.
+// Priors d'après Wang, Xu & Zhou (Zhejiang, 2014) : la pierre un peu plus jouée, les ciseaux moins ;
+// le gagnant rejoue plus souvent le même coup ; le perdant passe plus souvent au coup suivant (P→F→C).
+const RPS_FIRST=[.354,.350,.296];
+const RPS_SHIFT={w:[.42,.29,.29],l:[.30,.41,.29],t:[.34,.33,.33]}; // [rester, suivant, précédent]
+function newProfile(name){return{name,first:[0,0,0],all:[0,0,0],trans:{w:[0,0,0],l:[0,0,0],t:[0,0,0]},rounds:0,rw:0,rl:0,games:0,gw:0}}
+const nrm=a=>{const s=a.reduce((x,y)=>x+y,0)||1;return a.map(x=>x/s)};
+// ctx = {m: dernier coup du joueur, o: 'w'|'l'|'t' son résultat} ou null
+function predictHuman(pr,ctx){
+  const base=nrm(pr.all.map((c,k)=>c+RPS_FIRST[k]*8));
+  if(!ctx)return nrm(pr.first.map((c,k)=>c+RPS_FIRST[k]*8));
+  const sh=nrm(pr.trans[ctx.o].map((c,k)=>c+RPS_SHIFT[ctx.o][k]*8));
+  const fromShift=[0,0,0];for(let s=0;s<3;s++)fromShift[(ctx.m+s)%3]+=sh[s];
+  return fromShift.map((p,k)=>.7*p+.3*base[k]);
+}
+// Choix de l'ordinateur, fait AVANT que le joueur ne choisisse. lv 0..4
+function aiRps(pred,lv,rnd=Math.random){
+  const skill=[0,.3,.6,.85,1][lv];
+  if(rnd()>=skill)return Math.floor(rnd()*3);
+  // gain espéré de chaque coup a : P(a bat h) - P(h bat a)
+  const ev=[0,1,2].map(a=>[0,1,2].reduce((s,h)=>s+pred[h]*(beats(a,h)?1:beats(h,a)?-1:0),0));
+  const w=ev.map(e=>Math.exp(e/.12));const z=w[0]+w[1]+w[2];let r=rnd()*z;
+  for(let a=0;a<3;a++){r-=w[a];if(r<=0)return a}return 2;
+}
+function recordRound(pr,ctx,me,ai){
+  pr.rounds++;pr.all[me]++;
+  if(!ctx)pr.first[me]++;else pr.trans[ctx.o][(me-ctx.m+3)%3]++;
+  const o=me===ai?'t':beats(me,ai)?'w':'l';if(o==='w')pr.rw++;if(o==='l')pr.rl++;
+  return{m:me,o};
+}
+// ===== Interface =====
+const $=id=>document.getElementById(id);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const FCLS=['fO','fF','fX'];
+function sym(f){
+  if(f===O)return'<svg viewBox="0 0 100 100" aria-label="Pierre"><path d="M50 20a30 30 0 1 1-29 37c-2-12 6-22 18-23 10-1 17 6 17 14 0 6-5 10-10 9" fill="none" stroke="currentColor" stroke-width="10" stroke-linecap="round"/></svg>';
+  if(f===F)return'<svg viewBox="0 0 100 100" aria-label="Feuille"><path d="M27 25q23-5 47 1q4 24-1 49q-24 4-47-1q-4-24 1-49z" fill="none" stroke="currentColor" stroke-width="10" stroke-linejoin="round"/></svg>';
+  return'<svg viewBox="0 0 100 100" aria-label="Ciseaux"><path d="M24 24q30 18 54 52M76 24q-30 18-54 52" fill="none" stroke="currentColor" stroke-width="10" stroke-linecap="round"/><circle cx="22" cy="78" r="7" fill="currentColor"/><circle cx="78" cy="78" r="7" fill="currentColor"/></svg>';
+}
+const pct=p=>Math.round(p*100)+' %';
+const segs=d=>d.map((p,k)=>p>0?`<i class="${FCLS[k]}" style="width:${p*100}%" title="${FACE[k]} ${pct(p)}">${p>=.18?FSYM[k]:''}</i>`:'').join('');
+let S=null;               // état réel de la partie
+let UI={sel:-1,mode:'atk',swapA:-1,busy:false,advice:null,anim:{}};
+function store(k,v){try{localStorage.setItem('janken.'+k,v)}catch(e){}}
+function load(k,d){try{const v=localStorage.getItem('janken.'+k);return v===null?d:v}catch(e){return d}}
+
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function setupGame(v,lv,human){
+  const type=[],top=[],cells=Array(12).fill(-1),cell=[];
+  for(let c=0;c<2;c++){const p=shuffle([0,1,2,3,4,5]);for(let i=0;i<6;i++){const t=p[i];type[c*6+i]=t;top[c*6+i]=TYPES[t][Math.random()<.5?0:1]}}
+  if(v===3){// Blancs en bas (rangée 2), Noirs en haut (rangée 1) : les joueurs se font face
+    const side=c=>shuffle(c===0?[6,7,8,9,10,11]:[0,1,2,3,4,5]);
+    for(const c of[0,1]){const cs=side(c);for(let i=0;i<6;i++){const id=c*6+i;cells[cs[i]]=id;cell[id]=cs[i]}}}
+  else{const pos=shuffle([...Array(12).keys()]);for(let id=0;id<12;id++){cells[pos[id]]=id;cell[id]=pos[id]}}
+  return{v,lv,human,type,top,cells,cell,alive:Array(12).fill(true),knownAt:Array(12).fill(-1),turn:-1,ply:0,noCap:0,reps:{},log:[],over:null};
+}
+function view(mem){return{v:S.v,cells:S.cells.slice(),top:S.top.slice(),alive:S.alive.slice(),cell:S.cell.slice(),turn:S.turn,
+  kt:S.knownAt.map((k,i)=>k>=0&&(!S.alive[i]||S.ply-k<=mem)?S.type[i]:-1)}}
+const AI=()=>1-S.human;
+const isAI=c=>!S.pvp&&c===1-S.human;   // ce camp est joué par l'ordinateur
+const isHum=c=>!isAI(c);
+const you=c=>!S.pvp&&c===S.human;       // tutoiement « vous » (contre l'ordinateur)
+const NAMES=()=>[load('nameW','Joueur 1'),load('nameB','Joueur 2')];
+const who=c=>S.pvp?NAMES()[c]:(c===S.human?'Vous':"L'ordinateur");
+const pdesc=id=>`${COLN[colOf(id)].toLowerCase()} ${FSYM[S.top[id]]} en ${cellName(S.cell[id])}`;
+function log(html){S.log.unshift({p:S.ply,h:html});renderLog()}
+
+// ---------- rendu ----------
+function render(){
+  if(!S)return;
+  const pub=view(1e9),ps=posts(pub),hint=load('hint','0')==='1';
+  const myTurn=!S.over&&S.turn>=0&&isHum(S.turn)&&!UI.busy;
+  let tg=[],tgOdds={};
+  if(myTurn&&UI.mode==='atk'&&UI.sel>=0){tg=targetsOf(pub,UI.sel);for(const t of tg)tgOdds[t]=odds(pub,ps,S.cells[UI.sel],S.cells[t])}
+  const adv=UI.advice;
+  let h='<svg class="ring" viewBox="0 0 600 200" preserveAspectRatio="none" aria-hidden="true"><rect x="50" y="50" width="500" height="100" rx="10" fill="none" stroke="rgba(255,235,200,.28)" stroke-width="3" stroke-dasharray="6 7" vector-effect="non-scaling-stroke"/></svg>';
+  for(let c=0;c<12;c++){
+    const id=S.cells[c];let cls='cell';
+    if(id>=0&&colOf(id)===(S.pvp?S.turn:S.human))cls+=' mine';
+    if(c===UI.sel||c===UI.swapA)cls+=' sel';
+    if(tg.includes(c))cls+=' tgt';
+    if(adv&&(adv.a===c||adv.d===c))cls+=' adv';
+    let inner='';
+    if(id>=0){const an=UI.anim[id]||'';
+      inner=`<div class="pc ${colOf(id)?'b':'w'} ${an}">${sym(S.top[id])}</div>`;
+      if(tgOdds[c]&&hint){const o=tgOdds[c];inner+=`<span class="badge ${o.w>=o.l?'good':''}">${Math.round((o.w+o.t/2)*100)} %</span>`}}
+    let pb='';
+    if(id>=0&&hint){const d=hiddenDist(pub,ps,id);const mx=Math.max(...d),f=d.indexOf(mx);
+      pb=`<div class="bar">${segs(d)}</div>`}
+    h+=`<button class="${cls}" data-c="${c}" aria-label="Case ${cellName(c)}${id>=0?', '+COLN[colOf(id)]+' '+FACE[S.top[id]]:', vide'}"><div class="hole">${inner}</div><div class="pb">${pb}</div></button>`;
+  }
+  $('board').innerHTML=h;
+  $('boardLegend').hidden=!hint;
+  renderWho();renderActs();renderHint(pub,ps,hint);fit();
+  $('profPanel').hidden=!!S.pvp;$('hintBtn').disabled=!(!S.over&&S.turn>=0&&isHum(S.turn)&&!UI.busy);
+}
+function trayHtml(c){const ids=[];for(let i=c*6;i<c*6+6;i++)if(!S.alive[i])ids.push(i);
+  return ids.map(i=>`<span class="mini ${c?'b':'w'}" title="${typeName(S.type[i])}">${sym(TYPES[S.type[i]][0])}${sym(TYPES[S.type[i]][1])}</span>`).join('')}
+function renderWho(){
+  const n=countAlive(view(0));
+  const mk=(c)=>`<span><span class="turnmark"></span>${S.pvp?who(c):c===S.human?'Vous':'Ordinateur ('+LEVELS[S.lv].name+')'}${MATCH?' · <b>'+MATCH.s[c===S.human?0:1]+' / '+MATCH.t+'</b>':''} · ${COLN[c]}s · ${n[c]} janken${n[c]>1?'s':''}</span><span class="tray">${(load('outs','1')==='1'?trayHtml(c):'')}</span>`;
+  $('whoTop').innerHTML=mk(AI());$('whoBot').innerHTML=mk(S.human);
+  $('whoTop').classList.toggle('active',!S.over&&S.turn===AI());$('whoBot').classList.toggle('active',!S.over&&S.turn===S.human);
+}
+function setMsg(t){$('msg').textContent=t}
+function renderActs(){
+  const a=$('acts');let h='';
+  const myTurn=!S.over&&S.turn>=0&&isHum(S.turn)&&!UI.busy;
+  if(myTurn&&S.v===1)h+=`<button class="btn ${UI.mode==='swap'?'on':''}" id="swapBtn">${UI.mode==='swap'?'Annuler l\'échange':'Défendre : échanger deux jankens'}</button>`;
+  if(START&&S.turn<0)h+=`<button class="btn main big" id="goBtn">Démarrer la partie</button>`;
+  if(S.over&&!UI.busy)h+=`<button class="btn main" id="nextBtn">${MATCH&&!MATCH.done?'Manche suivante':MATCH?'Nouveau match':'Nouvelle manche'}</button>`;
+  if(LAST&&LAST.after&&!UI.busy)h+=`<button class="btn" id="replayBtn">Revoir le dernier coup</button>`;
+  a.innerHTML=h;
+  const nb=$('nextBtn');if(nb)nb.onclick=()=>newGame(!!(MATCH&&!MATCH.done),true);
+  const gb=$('goBtn');if(gb)gb.onclick=()=>{const f=START;START=null;if(f)f()};
+  const rb=$('replayBtn');if(rb)rb.onclick=replay;
+  const sb=$('swapBtn');if(sb)sb.onclick=()=>{UI.mode=UI.mode==='swap'?'atk':'swap';UI.sel=-1;UI.swapA=-1;askPrompt();render()};
+}
+function askPrompt(){
+  if(!S||S.over||UI.busy)return;
+  if(isAI(S.turn)){setMsg("L'ordinateur réfléchit…");return}
+  const pre=S.pvp?`${who(S.turn)} (${COLN[S.turn]}s) : `:'';
+  if(UI.mode==='swap')setMsg(pre+(UI.swapA<0?'Échange : touchez un premier janken (le vôtre ou un adverse).':'Touchez le second janken à échanger.'));
+  else if(UI.sel<0)setMsg((S.pvp?`À ${who(S.turn)} (${COLN[S.turn]}s)`:'À vous')+' : choisissez un de vos jankens pour attaquer'+(S.v===1?', ou défendez.':'.'));
+  else setMsg(pre+'Choisissez le janken adverse à attaquer (cercles pointillés).');
+}
+function renderHint(pub,ps,hint){
+  const P=$('hintPanel');
+  if(!hint){P.innerHTML=`<h2>Mode indice</h2><p class="muted">Désactivé : à vous de retenir les faces cachées que vous avez vues. Activez-le pour voir toutes les déductions et les probabilités de chaque face cachée.</p>`;return}
+  let h='<h2>Ce que l\'on sait</h2>';
+  for(const c of[AI(),S.human]){
+    const ids=[];for(let i=c*6;i<c*6+6;i++)if(S.alive[i])ids.push(i);
+    ids.sort((a,b)=>S.cell[a]-S.cell[b]);
+    const dead=[];for(let i=c*6;i<c*6+6;i++)if(!S.alive[i])dead.push(typeName(S.type[i]));
+    h+=`<h3>${COLN[c]}s (${S.pvp?who(c):c===S.human?'vous':'ordinateur'})</h3>`;
+    h+=`<p class="muted" style="margin:0 0 6px">${dead.length?'Éliminés : '+dead.join(', ')+'. ':''}${ids.length?'Restent en jeu les types '+remainingTypes(ps,c,ids)+'.':'Plus aucun janken en jeu.'}</p>`;
+    h+='<div style="overflow-x:auto"><table class="tbl"><tr><th>Case</th><th>Visible</th><th>Face cachée</th><th class="n">Certitude</th></tr>';
+    for(const id of ids){const d=hiddenDist(pub,ps,id);const mx=Math.max(...d),f=d.indexOf(mx);
+      const known=pub.kt[id]>=0,certain=mx>.999;
+      h+=`<tr><td>${cellName(S.cell[id])}</td><td>${FSYM[S.top[id]]}</td><td><div class="hb">${segs(d)}</div></td><td class="n">${certain?FSYM[f]+(known?' vu':' déduit'):''}</td></tr>`}
+    h+='</table></div>';
+  }
+  h+=`<div class="legend"><span><i class="sw fO"></i>Pierre O</span><span><i class="sw fF"></i>Feuille □</span><span><i class="sw fX"></i>Ciseaux X</span><span>O bat X, X bat □, □ bat O</span></div>`;
+  if(!S.over&&S.turn>=0&&isHum(S.turn)&&!UI.busy){
+    const at=genAttacks(pub,S.turn).map(m=>({m,o:odds(pub,ps,S.cells[m.a],S.cells[m.d])})).sort((a,b)=>(b.o.w-b.o.l)-(a.o.w-a.o.l));
+    h+=S.pvp?`<h3>Attaques possibles (${who(S.turn)}, ${COLN[S.turn].toLowerCase()}s)</h3>`:'<h3>Vos attaques possibles</h3>';
+    if(!at.length)h+='<p class="muted">Aucune attaque possible.</p>';
+    else{h+='<div style="overflow-x:auto"><table class="tbl"><tr><th>Attaque</th><th class="n">Gagne</th><th class="n">Perd</th><th class="n">dont égalité</th></tr>';
+      for(const {m,o} of at.slice(0,8))h+=`<tr><td>${FSYM[S.top[S.cells[m.a]]]} ${cellName(m.a)} → ${FSYM[S.top[S.cells[m.d]]]} ${cellName(m.d)}</td><td class="n"><b>${pct(o.w+o.t/2)}</b></td><td class="n">${pct(o.l+o.t/2)}</td><td class="n">${pct(o.t)}</td></tr>`;
+      h+='</table></div><p class="muted" style="margin:6px 0 0">Une égalité compte pour moitié : le chifoumi qui la départage se gagne une fois sur deux.</p>'+(at.length>8?`<p class="muted">… et ${at.length-8} autres.</p>`:'')}
+    h+=`<p style="margin:12px 0 0"><button class="btn" id="advBtn">Conseil de l'expert</button></p><p class="muted" id="advTxt" style="margin:8px 0 0">${UI.advice?UI.advice.txt:''}</p>`;
+  }
+  P.innerHTML=h;
+  const ab=$('advBtn');if(ab)ab.onclick=advise;
+}
+function remainingTypes(ps,c,ids){
+  const s=new Set();for(const id of ids){const m=ps[c][id%6];m.forEach((p,t)=>{if(p>1e-9)s.add(t)})}
+  return[...s].map(typeName).join(', ');
+}
+function renderLog(){$('log').innerHTML=S.log.map(e=>`<li>${e.h}</li>`).join('')}
+async function advise(){
+  if(!S||S.over||UI.busy||S.turn<0||!isHum(S.turn))return;setMsg('Recherche du meilleur coup…');await sleep(30);
+  const st=view(1e9);st.turn=S.turn;const m=chooseMove(st,4);if(!m)return;
+  const txt=m.t==='a'?`Attaquer le ${FSYM[S.top[S.cells[m.d]]]} en ${cellName(m.d)} avec ${S.pvp?'le':'votre'} ${FSYM[S.top[S.cells[m.a]]]} en ${cellName(m.a)}.`:`Défendre : échanger ${cellName(m.a)} et ${cellName(m.d)}.`;
+  let ch='';if(m.t==='a'){const pub=view(1e9),o=odds(pub,posts(pub),S.cells[m.a],S.cells[m.d]);ch=` Chance de gain : ${Math.round((o.w+o.t/2)*100)} %${o.t>.005?` (égalité ${Math.round(o.t*100)} %, réglée au chifoumi)`:''}.`}
+  UI.advice={a:m.a,d:m.d,txt};render();setMsg('Conseil : '+txt+ch);
+}
+
+// ---------- fenêtres ----------
+function modal(html,buttons){
+  return new Promise(res=>{
+    $('mbox').innerHTML=html+`<div class="mbtns">${buttons.map((b,i)=>`<button class="btn ${b.cls||''}" data-i="${i}">${b.label}</button>`).join('')}</div>`;
+    $('modal').hidden=false;
+    $('mbox').querySelectorAll('.mbtns button').forEach(el=>el.onclick=()=>{res(buttons[+el.dataset.i].value)});
+  });
+}
+const closeModal=()=>{$('modal').hidden=true};
+// chifoumi humain contre ordinateur ; renvoie la couleur gagnante
+async function chifoumi(title,text){
+  if(S.pvp)return chifoumi2(title,text);
+  let sub=text;
+  while(true){
+    // l'ordinateur choisit AVANT vous, à partir de vos habitudes passées seulement
+    const pred=predictHuman(PROF,RCTX),ai=aiRps(pred,S.lv);
+    const hint=load('hint','0')==='1';
+    const hp=hint?`<p class="muted">Indice : d'après vos habitudes, l'ordinateur s'attend à ${[0,1,2].map(k=>FACE[k]+' '+Math.round(pred[k]*100)+' %').join(', ')}.</p>`:'';
+    const me=await modal(`<h2>${title}</h2><p>${sub}</p>${hp}`,[0,1,2].map(f=>({label:sym(f)+FACE[f],value:f,cls:'rps'})));
+    RCTX=recordRound(PROF,RCTX,me,ai);saveProfile();renderProfile();
+    const res=me===ai?'Égalité, on recommence.':beats(me,ai)?'Vous gagnez le chifoumi !':"L'ordinateur gagne le chifoumi.";
+    $('mbox').innerHTML=`<h2>${title}</h2><div class="duel"><div>${sym(me)}Vous</div><div>contre</div><div>${sym(ai)}Ordinateur</div></div><p style="text-align:center;font-weight:600">${res}</p>`;
+    await sleep(1400);
+    if(me!==ai){closeModal();return beats(me,ai)?S.human:AI()}
+    sub='Égalité au chifoumi. Rejouez !';
+  }
+}
+// chifoumi entre deux joueurs sur le même écran : chacun choisit à son tour, en secret
+// à deux : le chifoumi se joue en vrai, à la main ; on indique seulement le gagnant
+async function chifoumi2(title,text){
+  const N=NAMES();
+  const w=await modal(`<h2>${title}</h2><p>${text}</p><p>Jouez un chifoumi entre vous, à la main, puis touchez le gagnant.</p>`,
+    [{label:`${N[0]} (Blancs)`,value:0,cls:'main'},{label:`${N[1]} (Noirs)`,value:1,cls:'main'}]);
+  closeModal();return w;
+}
+const cleanName=v=>v.replace(/[<>&"'`]/g,'').trim().slice(0,20);
+async function askNames(){
+  const N=NAMES();
+  while(true){
+    const p=modal(`<h2>Deux joueurs</h2><p>Vous jouez chacun votre tour sur le même écran. Les faces visibles sont communes : rien à cacher, sauf vos choix au chifoumi.</p>
+      <p><label for="nW" class="muted">Joueur des Blancs</label><br><input id="nW" maxlength="20" value="${N[0]}"></p>
+      <p><label for="nB" class="muted">Joueur des Noirs</label><br><input id="nB" maxlength="20" value="${N[1]}"></p>`,[{label:'Jouer',value:1,cls:'main'}]);
+    setTimeout(()=>{const i=$('nW');if(i){i.focus();i.select()}},30);
+    await p;const w=cleanName($('nW').value),b=cleanName($('nB').value);
+    if(w&&b&&w!==b){store('nameW',w);store('nameB',b);closeModal();return}
+  }
+}
+function syncOppUI(){const pvp=$('opp').value==='pvp';$('levelL').hidden=pvp;$('colorL').hidden=pvp;
+  $('playerBtn').textContent=pvp?'Joueurs : '+NAMES().join(' et '):'Joueur : '+PROF.name}
+// ---------- pseudo et profil chifoumi ----------
+let PROF=newProfile('Joueur'),RCTX=null;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const slug=n=>n.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40)||'joueur';
+const dbP=(window.claude&&window.claude.use)?window.claude.use('db').catch(()=>null):Promise.resolve(null);
+async function loadProfile(name){
+  const id=slug(name);let pr=null;
+  try{const l=localStorage.getItem('janken.profile.'+id);if(l)pr=JSON.parse(l)}catch(e){}
+  const db=await Promise.race([dbP,sleep(4000).then(()=>null)]);
+  if(db){try{const snap=await Promise.race([db.doc('players/'+id).get(),sleep(8000).then(()=>null)]);
+    if(snap&&snap.exists){const d=snap.data();if(d&&(!pr||(d.rounds||0)>=(pr.rounds||0)))pr=d}}catch(e){}}
+  pr=Object.assign(newProfile(name),pr||{});pr.name=name;return pr;
+}
+let saving=false,dirty=false;
+async function saveProfile(){
+  const id=slug(PROF.name);try{localStorage.setItem('janken.profile.'+id,JSON.stringify(PROF))}catch(e){}
+  const db=await dbP;if(!db)return;if(saving){dirty=true;return}saving=true;
+  try{await db.doc('players/'+id).set(JSON.parse(JSON.stringify(PROF)))}catch(e){}
+  saving=false;if(dirty){dirty=false;saveProfile()}
+}
+async function askPseudo(){
+  while(true){
+    const p=modal(`<h2>Qui joue ?</h2><p>Votre pseudo permet à l'ordinateur de retenir vos habitudes au chifoumi d'une partie à l'autre.</p><p><label for="pseudoIn" class="muted">Pseudo</label><br><input id="pseudoIn" maxlength="24" autocomplete="nickname" value="${esc(load('pseudo',''))}"></p>`,[{label:'Jouer',value:1,cls:'main'}]);
+    setTimeout(()=>{const i=$('pseudoIn');if(!i)return;i.focus();i.onkeydown=e=>{if(e.key==='Enter')$('mbox').querySelector('.mbtns button').click()}},30);
+    await p;const v=$('pseudoIn').value.trim();if(v){closeModal();return v}
+  }
+}
+async function setPlayer(name){
+  store('pseudo',name);PROF=await loadProfile(name);RCTX=null;
+  syncOppUI();renderProfile();
+}
+function renderProfile(){
+  const P=$('profPanel'),pr=PROF;if(!P)return;
+  const n=pr.rw+pr.rl;
+  let h=`<h2>Chifoumi</h2><p class="muted" id="profName" style="margin:0 0 6px"></p>`;
+  h+=n?`<p class="stat" style="margin:0"><b>${Math.round(pr.rw/n*100)} %</b><span class="muted">de chifoumis gagnés (${n} joué${n>1?'s':''}, égalités non comptées)</span></p>`:'<p class="muted" style="margin:0">Aucun chifoumi joué pour l\'instant.</p>';
+  P.innerHTML=h;$('profName').textContent=pr.name;
+}
+
+// ---------- déroulement ----------
+let MATCH=null;
+let START=null;
+async function newGame(cont=false,go=false){
+  UI={sel:-1,mode:'atk',swapA:-1,busy:true,advice:null,anim:{}};LAST=null;
+  const pvp=$('opp').value==='pvp';
+  const v=+$('variant').value,lv=+$('level').value,hc=pvp?0:+$('color').value,mt=+$('match').value;
+  if(!cont||!MATCH)MATCH=mt>0?{t:mt,s:[0,0],n:1,done:false}:null;else MATCH.n++;
+  S=setupGame(v,lv,hc);S.pvp=pvp;S.match=MATCH;if(MATCH&&!cont)S.log.push({p:0,h:`<b>Nouveau match</b> : le premier à ${MATCH.t} manches gagnées l'emporte.`});if(!go){UI.busy=false;await new Promise(r=>{START=r;render();setMsg(S.pvp?`${NAMES()[0]} (Blancs) contre ${NAMES()[1]} (Noirs). Touchez « Démarrer la partie » quand vous êtes prêts.`:'Touchez « Démarrer la partie » quand vous êtes prêt.')});UI.busy=true}
+  render();setMsg('Qui commence ? Tirage au chifoumi.');
+  const first=await chifoumi('Qui commence ?','Un chifoumi décide qui joue en premier.');
+  if(MATCH)log(`<b>Manche ${MATCH.n}</b> · score ${MATCH.s[0]} à ${MATCH.s[1]}.`);
+  S.turn=first;log(`<b>${who(first)}</b>${S.pvp?' ('+COLN[first].toLowerCase()+'s)':''} commence${you(first)?'z':''}. Variante : ${$('variant').selectedOptions[0].text}.`);
+  UI.busy=false;startTurn();
+}
+function startTurn(){
+  UI.sel=-1;UI.swapA=-1;UI.mode='atk';UI.advice=null;
+  const st=view(1e9);
+  if(!genMoves(st).length){log(`${who(S.turn)} ne peu${you(S.turn)?'vez':'t'} pas jouer et passe${you(S.turn)?'z':''}.`);
+    S.turn^=1;S.ply++;S.noCap++;const st2=view(1e9);if(!genMoves(st2).length){return finalChifoumi('Plus aucun coup possible.')}}
+  render();askPrompt();snap();
+  if(isAI(S.turn))setTimeout(aiTurn,550);
+}
+async function aiTurn(){
+  if(!S||S.over||!isAI(S.turn))return;
+  UI.busy=true;render();setMsg("L'ordinateur réfléchit…");await sleep(60);
+  const st=view(LEVELS[S.lv].mem);const m=chooseMove(st,S.lv);
+  if(!m){S.turn^=1;UI.busy=false;return startTurn()}
+  if(m.t==='s')await doSwap(m.a,m.d);else await doAttack(m.a,m.d);
+}
+// ---------- revoir le dernier coup ----------
+let LAST=null;
+const pubSnap=()=>({cells:S.cells.slice(),top:S.top.slice(),alive:S.alive.slice(),cell:S.cell.slice()});
+async function replay(){
+  if(!LAST||!LAST.after||UI.busy)return;
+  const real=S,saveSel=[UI.sel,UI.swapA,UI.advice],L=LAST,{a,d}=L.m;UI.busy=true;
+  const show=(st)=>{S=Object.assign({},real,st);render()};
+  UI.sel=-1;UI.swapA=-1;UI.advice={a,d,txt:''};show(L.before);setMsg('Revoir : '+L.txt);await sleep(1400);
+  if(L.m.t==='a'){
+    const ia=L.before.cells[a],id=L.before.cells[d];
+    UI.anim={[ia]:'flipA',[id]:'flipA'};show(L.before);await sleep(260);
+    const fl=JSON.parse(JSON.stringify(L.before));fl.top[ia]=L.after.top[ia];fl.top[id]=L.after.top[id];
+    UI.anim={[ia]:'flipB',[id]:'flipB'};show(fl);UI.anim={};setMsg('Revoir : '+L.txt+' '+L.res);await sleep(2000);
+  }
+  UI.advice=null;show(L.after);await sleep(1400);
+  S=real;[UI.sel,UI.swapA,UI.advice]=saveSel;UI.busy=false;render();
+  if(S.over)setMsg(S.over.msg||'Partie terminée.');else askPrompt();
+}
+async function doSwap(a,d){
+  UI.busy=true;const i=S.cells[a],j=S.cells[d];
+  LAST={m:{t:'s',a,d},before:pubSnap(),txt:`${who(S.turn)} échange${you(S.turn)?'z':''} ${pdesc(i)} et ${pdesc(j)}.`,res:''};
+  log(`<b>${who(S.turn)}</b> échange${you(S.turn)?'z':''} ${pdesc(i)} et ${pdesc(j)}.`);
+  UI.sel=a;UI.swapA=d;render();await sleep(500);UI.sel=-1;UI.swapA=-1;
+  S.cells[a]=j;S.cells[d]=i;S.cell[i]=d;S.cell[j]=a;S.noCap++;
+  UI.anim={[i]:'pop',[j]:'pop'};render();UI.anim={};await sleep(350);
+  endTurn();
+}
+async function doAttack(ca,cd){
+  UI.busy=true;const a=S.cells[ca],d=S.cells[cd],att=S.turn;
+  const before=`${pdesc(a)} attaque ${pdesc(d)}`;
+  LAST={m:{t:'a',a:ca,d:cd},before:pubSnap(),txt:`${who(att)} : ${before}.`,res:''};
+  UI.sel=ca;UI.advice={a:ca,d:cd,txt:''};render();setMsg(`${who(att)} : ${before}.`);await sleep(isHum(att)?250:1300);
+  UI.anim={[a]:'flipA',[d]:'flipA'};render();await sleep(210);
+  const x=otherFace(S.type[a],S.top[a]),y=otherFace(S.type[d],S.top[d]);
+  S.top[a]=x;S.top[d]=y;S.knownAt[a]=S.knownAt[d]=S.ply;
+  UI.anim={[a]:'flipB',[d]:'flipB'};render();UI.anim={};await sleep(isHum(att)?700:1200);
+  let line=`<b>${who(att)}</b> : ${COLN[colOf(a)].toLowerCase()} en ${cellName(ca)} attaque ${COLN[colOf(d)].toLowerCase()} en ${cellName(cd)}. Retournés : ${FSYM[x]} contre ${FSYM[y]}`;
+  let win=null;
+  if(beats(x,y)){win=[ca,cd];line+=` : ${FACE[x]} bat ${FACE[y]}, l'attaquant gagne.`}
+  else if(beats(y,x)){win=[cd,ca];line+=` : ${FACE[y]} bat ${FACE[x]}, le défenseur gagne.`}
+  else{
+    line+=' : égalité.';log(line);line=null;
+    let ch='chifoumi';
+    if(S.v===1){
+      if(isHum(att)){setMsg('Égalité !');ch=await modal(`<h2>Égalité : ${FACE[x]} contre ${FACE[y]}</h2><p>${S.pvp?who(att)+', vous':'Vous'} pouvez permuter les deux jankens, ou tirer le vainqueur au chifoumi.</p>`,[{label:'Permuter',value:'permuter'},{label:'Chifoumi',value:'chifoumi',cls:'main'}]);closeModal()}
+      else{const st=view(LEVELS[S.lv].mem);ch=chooseTie(st,S.lv,ca,cd);await sleep(500)}
+    }
+    if(ch==='permuter'){S.cells[ca]=d;S.cells[cd]=a;S.cell[a]=cd;S.cell[d]=ca;S.noCap++;
+      log(`${who(att)} choisi${you(att)?'ssez':'t'} de permuter les deux jankens.`);
+      UI.anim={[a]:'pop',[d]:'pop'};render();UI.anim={};await sleep(350);return endTurn()}
+    const wc=await chifoumi('Égalité : chifoumi !',`${FACE[x]} contre ${FACE[y]}. Le vainqueur du chifoumi gagne le duel.`);
+    win=(wc===colOf(a))?[ca,cd]:[cd,ca];
+    log(`${who(wc)} gagne${you(wc)?'z':''} le chifoumi.`);
+  }
+  if(line)log(line);
+  const w=S.cells[win[0]],l=S.cells[win[1]];
+  UI.anim={[l]:'out'};render();UI.anim={};await sleep(450);
+  S.alive[l]=false;S.cells[win[1]]=-1;S.cell[l]=-1;
+  if(S.v!==3){S.cells[win[0]]=-1;S.cells[win[1]]=w;S.cell[w]=win[1]}
+  S.noCap=0;S.reps={};UI.advice=null;
+  endTurn();
+}
+function endTurn(){
+  if(LAST&&!LAST.after){LAST.after=pubSnap();const t=document.createElement('div');t.innerHTML=S.log.slice(0,2).reverse().map(e=>e.h).join(' ');LAST.res=LAST.m.t==='a'?t.textContent.replace(/^.*Retournés/,'Retournés'):''}
+  S.ply++;UI.busy=false;UI.advice=null;
+  const n=countAlive(view(0));
+  for(const c of[0,1])if(n[c]===0){return gameOver(1-c,`Tous les jankens ${COLN[c].toLowerCase()}s sont capturés.`)}
+  S.turn^=1;
+  const key=S.cells.join(',')+'|'+S.top.join('')+'|'+S.turn;S.reps[key]=(S.reps[key]||0)+1;
+  if(S.reps[key]>=3)return finalChifoumi('La même position est revenue trois fois.');
+  if(S.noCap>=60)return finalChifoumi('60 coups sans prise.');
+  startTurn();
+}
+async function finalChifoumi(why){
+  UI.busy=true;log(`Partie bloquée : ${why} Chifoumi final.`);render();
+  const w=await chifoumi('Chifoumi final',`${why} Le chifoumi désigne le vainqueur de la manche.`);
+  gameOver(w,'Chifoumi final.');
+}
+function gameOver(w,why){
+  S.over={w};UI.busy=false;UI.sel=-1;render();
+  const t=S.pvp?`${who(w)} (${COLN[w].toLowerCase()}s) gagne la manche !`:w===S.human?'Vous gagnez la manche !':"L'ordinateur gagne la manche.";
+  S.over.msg=`${t} ${why}`;setMsg(`${t} ${why}`);log(`<b>${t}</b> ${why}`);snap();
+  if(!S.pvp){PROF.games++;if(w===S.human)PROF.gw++}
+  if(MATCH){MATCH.s[w===S.human?0:1]++;const [h,a]=MATCH.s;
+    if(h>=MATCH.t||a>=MATCH.t){MATCH.done=true;if(!S.pvp){PROF.mg=(PROF.mg||0)+1;if(h>a)PROF.mw=(PROF.mw||0)+1}
+      const m=S.pvp?`${who(h>a?0:1)} gagne le match ${Math.max(h,a)} à ${Math.min(h,a)} !`:h>a?`Vous gagnez le match ${h} à ${a} !`:`L'ordinateur gagne le match ${a} à ${h}.`;
+      S.over.msg=`${t} ${m}`;setMsg(S.over.msg);log(`<b>${m}</b>`)}
+    else{S.over.msg=`${t} Score du match : ${h} à ${a}.`;setMsg(S.over.msg);log(S.pvp?`Score du match : ${who(0)} ${h}, ${who(1)} ${a}.`:`Score du match : vous ${h}, ordinateur ${a}.`)}
+    render();snap()}
+  saveProfile();renderProfile();
+}
+function onCell(c){
+  if(!S||S.over||UI.busy||S.turn<0||isAI(S.turn))return;
+  const id=S.cells[c];const pub=view(1e9);
+  if(UI.mode==='swap'){
+    if(id<0)return;
+    if(UI.swapA<0){UI.swapA=c;render();askPrompt();return}
+    if(UI.swapA===c){UI.swapA=-1;render();askPrompt();return}
+    const a=UI.swapA;UI.swapA=-1;UI.mode='atk';doSwap(a,c);return;
+  }
+  if(id>=0&&colOf(id)===S.turn){
+    if(UI.sel===c){UI.sel=-1}else{UI.sel=c;if(!targetsOf(pub,c).length){setMsg('Ce janken n\'a aucune cible à portée.');UI.sel=-1;render();return}}
+    render();askPrompt();return;
+  }
+  if(UI.sel>=0&&targetsOf(pub,UI.sel).includes(c)){const a=UI.sel;UI.sel=-1;doAttack(a,c)}
+}
+// ---------- règle condensée ----------
+async function showRules(){
+  const prev=$('modal').hidden?null:$('mbox').innerHTML;if(prev!==null)return;
+  menu(false);$('mbox').classList.add('rules');
+  await modal(`<h2>Règle du Janken</h2>
+<h3>Le matériel</h3><ul>
+<li>Plateau de 2 × 6 cases. Chaque joueur a 6 jankens : □□, OO, XX, X□, OX, O□.</li>
+<li>Une seule face est visible. Personne ne connaît les faces cachées.</li>
+<li>O (pierre) bat X (ciseaux), X bat □ (feuille), □ bat O.</li></ul>
+<h3>Classique</h3><ul>
+<li>Jankens placés au hasard sur les 12 cases.</li>
+<li>À son tour, on attaque un janken adverse à portée : celui d'en face, ou le premier pion rencontré en faisant le tour du plateau, dans un sens ou dans l'autre.</li>
+<li>Les deux jankens se retournent. Le plus fort prend la place du perdant, qui sort.</li>
+<li>Égalité : un chifoumi désigne le gagnant.</li></ul>
+<h3>Simplifiée</h3><ul>
+<li>Blancs en bas, Noirs en haut, face à face, aucun déplacement.</li>
+<li>Un janken peut attaquer n'importe quel janken adverse. Le perdant sort, le gagnant reste à sa place.</li>
+<li>Égalité : chifoumi.</li></ul>
+<h3>Fin de partie</h3><ul>
+<li>On gagne en prenant tous les jankens adverses.</li></ul>`,[{label:'Fermer',value:1,cls:'main'}]);
+  closeModal();$('mbox').classList.remove('rules');
+}
+// ---------- plateau à la hauteur de l'écran, tiroir des réglages ----------
+function menu(o){document.body.classList.toggle('menu',o);$('menuBtn').setAttribute('aria-expanded',o);if(o)$('closeBtn').focus()}
+function fit(){
+  const b=$('board');if(!b)return;b.style.maxWidth='';
+  for(let k=0;k<2;k++){
+    const r=b.getBoundingClientRect(),st=$('statusRow').getBoundingClientRect();
+    const avail=innerHeight-(r.top+scrollY)-(st.bottom-r.bottom)-10;
+    if(r.height<=avail+1&&k)break;
+    if(r.height>avail)b.style.maxWidth=Math.max(300,Math.floor(r.width*avail/r.height))+'px';
+  }
+}
+// ---------- persistance légère ----------
+let stable=null;
+function snap(){if(S)stable=JSON.parse(JSON.stringify(S))}
+async function boot(data){
+  for(const k of['opp','variant','level','color','match','outs'])$(k).value=load(k,$(k).value);
+  $('outs').addEventListener('change',()=>{store('outs',$('outs').value);if(S)render()});
+  if(!$('variant').value){$('variant').value='2';store('variant','2')}
+  $('board').addEventListener('click',e=>{const b=e.target.closest('.cell');if(b)onCell(+b.dataset.c)});
+  for(const k of['variant','level','color','match'])$(k).addEventListener('change',()=>{store(k,$(k).value);
+    if(k==='level'&&S){S.lv=+$('level').value;render();log(`Niveau de l'ordinateur : ${LEVELS[S.lv].name}.`)}
+    else if(k==='match'&&S){const mt=+$('match').value;
+      if(!MATCH&&mt>0){MATCH={t:mt,s:[0,0],n:1,done:false};S.match=MATCH;log(`<b>Nouveau match</b> : le premier à ${mt} manches gagnées l'emporte. Cette manche compte.`);if(S.over){MATCH.s[S.over.w===S.human?0:1]++}render()}
+      else if(MATCH&&!MATCH.done&&mt>0){MATCH.t=mt;log(`Match désormais en ${mt} manches.`);render()}
+      else if(MATCH&&mt===0){MATCH=null;S.match=null;log('Match arrêté : manches simples.');render()}}
+    else if(S&&START&&S.turn<0)newGame();
+    else if(S&&!S.over)setMsg('Réglage enregistré : il s\'appliquera à la prochaine partie.')});
+  $('opp').addEventListener('change',async()=>{store('opp',$('opp').value);syncOppUI();while(UI.busy)await sleep(100);menu(false);
+    if($('opp').value==='pvp'){UI.busy=true;await askNames();syncOppUI();UI.busy=false}newGame()});
+  $('rulesBtn').onclick=showRules;
+  $('menuBtn').onclick=()=>menu(!document.body.classList.contains('menu'));
+  $('closeBtn').onclick=$('scrim').onclick=()=>menu(false);
+  addEventListener('keydown',e=>{if(e.key==='Escape')menu(false)});
+  $('portraitBtn').onclick=()=>{document.documentElement.classList.add('portrait');fit()};
+  addEventListener('resize',fit);addEventListener('orientationchange',()=>setTimeout(fit,250));
+  $('hintBtn').onclick=advise;
+  $('deduc').value=load('hint','0');$('deduc').addEventListener('change',()=>{store('hint',$('deduc').value);if(S)render()});
+  $('newBtn').onclick=()=>{if(UI.busy)return;menu(false);newGame()};
+  $('playerBtn').onclick=async()=>{if(UI.busy)return;menu(false);UI.busy=true;if($('opp').value==='pvp'){await askNames();syncOppUI()}else{const n=await askPseudo();await setPlayer(n)}UI.busy=false;newGame()};
+  const saved=load('pseudo','');UI.busy=true;
+  await setPlayer(saved||await askPseudo());UI.busy=false;
+  if(data&&data.S&&data.S.turn>=0){S=data.S;MATCH=S.match||null;$('opp').value=S.pvp?'pvp':'ai';syncOppUI();renderLog();startTurnRestore()}else newGame();
+}
+function startTurnRestore(){render();if(S.over){setMsg('Partie terminée. Lancez une nouvelle partie.');return}askPrompt();if(isAI(S.turn))setTimeout(aiTurn,550)}
+window.claude?.hot?.snapshot?.(()=>({S:stable}));
+window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
+}</script>
+<script>if('serviceWorker' in navigator&&location.protocol==='https:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
