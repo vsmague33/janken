@@ -214,6 +214,7 @@ body.menu .scrim{opacity:1;visibility:visible}
     <label for="outs">Jankens sortis<select id="outs"><option value="1">Les voir</option><option value="0">Les cacher</option></select></label>
   </div>
   <div class="dbtns"><button class="btn" id="playerBtn">Joueur</button><button class="btn main" id="newBtn">Nouvelle partie</button></div>
+  <button class="btn main" id="installBtn" hidden>Installer l'appli sur ce téléphone</button>
   <section class="panel" id="profPanel"></section>
   <div hidden><section id="hintPanel"></section><ol id="log"></ol></div>
 </aside>
@@ -845,3 +846,7 @@ window.claude?.hot?.snapshot?.(()=>({S:stable}));
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
 }</script>
 <script>if('serviceWorker' in navigator&&location.protocol==='https:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
+<script>{let ev=null;const b=document.getElementById('installBtn');
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();ev=e;b.hidden=false});
+b.onclick=async()=>{if(!ev)return;ev.prompt();try{await ev.userChoice}catch(_){}ev=null;b.hidden=true};
+addEventListener('appinstalled',()=>{b.hidden=true});}</script>
